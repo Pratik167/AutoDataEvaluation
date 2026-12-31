@@ -14,6 +14,7 @@ jobs:
       - name: Build and check installer
         shell: pwsh
         run: |
+          if ($env:GITHUB_REF_NAME -ne "v$((Get-Content version.txt -Raw).Trim())") { throw 'Release tag and version.txt differ' }
           $url = 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe'
           Invoke-WebRequest $url -OutFile inno.exe
           $signature = Get-AuthenticodeSignature inno.exe

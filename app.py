@@ -1,4 +1,5 @@
 import queue
+import logging
 import shutil
 import subprocess
 import threading
@@ -7,6 +8,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from pipeline import HIDDEN, MODES, codex_cli, detect, load_data, run
+import updater
 
 
 def open_notebook(path):
@@ -30,6 +32,13 @@ class Window(tk.Tk):
         self.geometry("680x470")
         self.minsize(540, 420)
         self.events = queue.Queue()
+        self.busy = False
+        self.update_ready = None
+        self.update_worker = None
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        if updater.installed():
+            self.title(f"DataNotebook {updater.current_version()}")
+            self.after(100, self.check_updates)
         self.source = None
         self.status = tk.StringVar(value="Choose a CSV or Excel workbook to begin.")
         panel = ttk.Frame(self, padding=22)
@@ -59,6 +68,36 @@ class Window(tk.Tk):
         ttk.Label(panel, textvariable=self.status, wraplength=500).grid(
             row=7, columnspan=2, sticky="w")
         self.after(100, self.poll)
+
+    def check_updates(self):
+        def worker():
+            try:
+                self.update_ready = updater.check()
+                if self.update_ready:
+                    self.events.put(self.update_ready)
+            except Exception:
+                logging.exception("Automatic update check failed")
+
+        self.update_worker = threading.Thread(target=worker)
+        self.update_worker.start()
+        self.after(updater.INTERVAL, self.check_updates)
+
+    def close(self):
+        if self.busy:
+            messagebox.showinfo("DataNotebook", "Wait for the notebook to finish before closing.")
+            return
+        if self.update_worker:
+            # Let an in-progress download finish without keeping the window open.
+            self.withdraw()
+            if self.update_worker.is_alive():
+                self.after(250, self.close)
+                return
+            if self.update_ready:
+                try:
+                    updater.install_on_exit(self.update_ready)
+                except (OSError, ValueError):
+                    logging.exception("Could not launch update")
+        self.destroy()
 
     def sign_in(self):
         self.login.config(state="disabled")
@@ -107,6 +146,7 @@ class Window(tk.Tk):
                         f"{self.frame.isna().sum().sum():,} missing values")
 
     def generate(self):
+        self.busy = True
         args = (self.source, self.selected(), self.mode.get(),
                 self.questions.get("1.0", "end-1c").strip())
         for widget in (self.start, self.browse, self.target, self.mode, self.questions):
@@ -126,12 +166,17 @@ class Window(tk.Tk):
     def poll(self):
         while not self.events.empty():
             event = self.events.get_nowait()
+            if isinstance(event, tuple):
+                self.update_ready = event
+                self.title("DataNotebook — update ready to install on exit")
+                continue
             if event is None:
                 self.login.config(state="normal")
                 continue
             if isinstance(event, str):
                 self.status.set(event)
                 continue
+            self.busy = False
             for widget in (self.start, self.browse, self.questions):
                 widget.config(state="normal")
             if self.source is None:
@@ -147,4 +192,7 @@ class Window(tk.Tk):
 
 
 if __name__ == "__main__":
+    if updater.installed() and not updater.register_instance():
+        messagebox.showinfo("DataNotebook", "An update is installing. Open DataNotebook again shortly.")
+        raise SystemExit
     Window().mainloop()

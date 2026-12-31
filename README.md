@@ -8,6 +8,12 @@ Download [DataNotebook-Setup.exe](https://github.com/Pratik167/AutoDataEvaluatio
 
 The installed app stores runs under `%USERPROFILE%\DataNotebook\outputs`. It opens the notebook in VS Code when its CLI is available. Otherwise it opens an HTML preview in your default browser alongside the saved notebook. Uninstalling leaves the runs in your profile.
 
+## Automatic updates
+
+Install version 1.2.0 or later once on each Windows device. The installed app checks GitHub at startup and every six hours while open. It downloads newer stable releases in the background and verifies their size and SHA-256 digest against GitHub's release metadata. Close all DataNotebook windows after your notebook finishes. The update installs silently, and the next launch uses the new version. If the download is still running when you close the window, allow time for it to finish. A failed check or interrupted installation is retried on the next launch.
+
+Only the installed edition checks for updates. The app uses the repository's latest published release and trusts the GitHub account that publishes it. For new releases, update `version.txt` to a higher three-part version and push the matching `v` tag. The release workflow checks the tag against the installer version.
+
 ## Run from source
 
 Install Python 3.11–3.13 with Tkinter, Codex CLI and VS Code with the Python and Jupyter extensions. Verify that `python`, `codex` and `code` work in PowerShell. Sign in with `codex login` if needed.
