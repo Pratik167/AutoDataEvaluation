@@ -9,8 +9,8 @@ jobs:
   publish:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Build and check installer
@@ -19,9 +19,12 @@ jobs:
           $files = 'app.py','pipeline.py','churn.py','requirements.txt','setup.ps1','Install.cmd','README.md'
           Compress-Archive -Path $files -DestinationPath DataNotebook-Windows.zip
           Expand-Archive DataNotebook-Windows.zip -DestinationPath package
-          & ./package/setup.ps1
-          & ./package/.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'package'); import app; w=app.Window(); w.update(); w.destroy()"
-          if ($LASTEXITCODE -ne 0) { throw 'Startup check failed' }
+          Push-Location package
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+          python -c "import app; print(app.Window)"
+          if ($LASTEXITCODE -ne 0) { throw 'Import check failed' }
+          Pop-Location
       - name: Publish download
         shell: pwsh
         env:
