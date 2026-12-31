@@ -38,9 +38,9 @@ Each run gets a timestamped folder under `outputs` with a dataset copy, profile,
 
 ## Questions and follow-ups
 
-Enter one question per line before creating a notebook. Ask for a statistic, a comparison, an explanation of a method or a mix of these. The findings cite printed output for measured results and explain concepts in plain language. If the data is missing information needed for a conclusion, the answer should explain the gap.
+Enter one question per line before creating a notebook. Ask for a statistic, a comparison, an explanation of a method or a mix of these. If you need ideas, type `Make 5 questions about this dataset and answer them`. DataNotebook generates the questions before it analyzes the data. You can request 1–30 questions. The findings cite printed output for measured results and explain concepts in plain language.
 
-After a run, select **Ask a new question**. To return to an earlier conversation, choose **Open saved run…** and select the original `DataNotebook.ipynb` in its run folder. Keep the dataset copy and `profile.json` alongside it. Each reply opens as a separate `Question-*.ipynb` in VS Code or as a browser preview. The original stays available for editing.
+After a run, select **Ask a new question**. To return to an earlier conversation, choose **Open saved run…** and select `DataNotebook.ipynb` in its run folder. Keep the dataset copy and `profile.json` alongside it. Save your VS Code edits before asking. DataNotebook appends the question, any new calculations and the answer to the bottom of the same notebook. If VS Code still shows the old version, reopen the saved file. The browser preview is regenerated when VS Code is unavailable.
 
 Follow-ups use the original profile, printed outputs and recent questions and answers. They can explain theory, answer general questions or run new Python calculations on the saved dataset. These requests use Codex online, even for general questions. Use trusted notebooks and datasets.
 

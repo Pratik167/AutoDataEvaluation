@@ -60,7 +60,7 @@ class Window(tk.Tk):
             ttk.Label(panel, text=label).grid(row=row, sticky="w")
             field.grid(row=row, column=1, sticky="ew", padx=12, pady=6)
         self.target.bind("<<ComboboxSelected>>", self.autodetect)
-        ttk.Label(panel, text="Questions (optional, one per line)").grid(
+        ttk.Label(panel, text="Questions (optional) · One per line or ask for 5 questions").grid(
             row=4, columnspan=2, sticky="w", pady=(14, 6))
         self.questions = tk.Text(panel, height=4, wrap="word", font=("Segoe UI", 11),
                                  padx=8, pady=6, undo=True)
@@ -179,7 +179,8 @@ class Window(tk.Tk):
 
     def ask_question(self):
         question = simpledialog.askstring(
-            "Ask a new question", "Ask about the dataset, results, theory or another topic.",
+            "Ask a new question", "Save any edits in VS Code first. The answer will appear\n"
+            "at the bottom of this notebook.",
             parent=self)
         if question and question.strip():
             self.submit(follow_up, (self.notebook, question))
@@ -194,7 +195,8 @@ class Window(tk.Tk):
         def worker():
             try:
                 path = task(*args, status=self.events.put)
-                open_notebook(path)
+                if task is run or not (shutil.which("code.cmd") or shutil.which("code")):
+                    open_notebook(path)
                 self.events.put(path)
             except Exception as error:
                 self.events.put(error)
@@ -225,9 +227,10 @@ class Window(tk.Tk):
                 self.status.set("Run failed. See outputs for details.")
                 messagebox.showerror("DataNotebook", str(event)[-4000:])
             else:
-                if event.name == "DataNotebook.ipynb":
-                    self.notebook = event
-                self.status.set(f"Saved {event}")
+                is_new = self.notebook != event
+                self.notebook = event
+                self.status.set(f"Saved {event}" if is_new else
+                                "Answer added at the bottom. Reload the notebook if needed.")
             if self.notebook:
                 self.question.config(state="normal")
         self.after(100, self.poll)
