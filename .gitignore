@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+datasets/
+outputs/
+*.csv
+*.xls
+*.xlsx
+*.xlsm
+*.ipynb
+.ipynb_checkpoints/
+*.zip
+*.log
+*.lnk

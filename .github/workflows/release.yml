@@ -1,0 +1,30 @@
+name: Windows release
+on:
+  push:
+    tags:
+      - 'v*'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build and check installer
+        shell: pwsh
+        run: |
+          $files = 'app.py','pipeline.py','churn.py','requirements.txt','setup.ps1','Install.cmd','README.md'
+          Compress-Archive -Path $files -DestinationPath DataNotebook-Windows.zip
+          Expand-Archive DataNotebook-Windows.zip -DestinationPath package
+          & ./package/setup.ps1
+          & ./package/.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'package'); import app; w=app.Window(); w.update(); w.destroy()"
+          if ($LASTEXITCODE -ne 0) { throw 'Startup check failed' }
+      - name: Publish download
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME DataNotebook-Windows.zip --verify-tag --title "DataNotebook $env:GITHUB_REF_NAME" --notes "Extract the ZIP and run Install.cmd. See README.md for Python, Codex CLI and VS Code prerequisites."
