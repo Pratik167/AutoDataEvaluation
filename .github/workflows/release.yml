@@ -10,24 +10,23 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.13'
+      - uses: astral-sh/setup-uv@v7
       - name: Build and check installer
         shell: pwsh
         run: |
-          $files = 'app.py','pipeline.py','churn.py','requirements.txt','setup.ps1','Install.cmd','README.md'
-          Compress-Archive -Path $files -DestinationPath DataNotebook-Windows.zip
-          Expand-Archive DataNotebook-Windows.zip -DestinationPath package
-          Push-Location package
-          python -m pip install -r requirements.txt
-          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
-          python -c "import app; print(app.Window)"
-          if ($LASTEXITCODE -ne 0) { throw 'Import check failed' }
-          Pop-Location
+          $url = 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe'
+          Invoke-WebRequest $url -OutFile inno.exe
+          $signature = Get-AuthenticodeSignature inno.exe
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Pyrsys B.V.') {
+            throw 'Unexpected Inno Setup signature'
+          }
+          $compiler = Join-Path $env:RUNNER_TEMP 'compiler'
+          $result = Start-Process ./inno.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=$compiler /NOICONS" -Wait -PassThru
+          if ($result.ExitCode) { throw 'Inno Setup installation failed' }
+          ./build-installer.ps1 -Compiler "$compiler/ISCC.exe"
       - name: Publish download
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME DataNotebook-Windows.zip --verify-tag --title "DataNotebook $env:GITHUB_REF_NAME" --notes "Extract the ZIP and run Install.cmd. See README.md for Python, Codex CLI and VS Code prerequisites."
+          gh release create $env:GITHUB_REF_NAME dist/DataNotebook-Setup.exe --verify-tag --title "DataNotebook $env:GITHUB_REF_NAME" --notes "Run DataNotebook-Setup.exe on Windows x64. Python, the notebook libraries and Codex CLI are included. Sign in to Codex in the app if needed."

@@ -19,6 +19,14 @@ ROOT = Path(__file__).resolve().parent
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
+def codex_cli():
+    bundled = ROOT / "codex" / "codex.exe"
+    cli = str(bundled) if bundled.is_file() else shutil.which("codex.cmd") or shutil.which("codex")
+    if not cli:
+        raise RuntimeError("Install Codex CLI and add it to PATH.")
+    return cli
+
+
 def load_data(path):
     if path.suffix.lower() == ".csv":
         return pd.read_csv(path)
@@ -62,9 +70,7 @@ ANSWERS = schema({"answers": {"type": "array", "items": schema({
 
 
 def codex(folder, prompt, contract, stage):
-    cli = shutil.which("codex.cmd") or shutil.which("codex")
-    if not cli:
-        raise RuntimeError("Install Codex CLI and add it to PATH.")
+    cli = codex_cli()
     spec = folder / "response-schema.json"
     spec.write_text(json.dumps(contract), encoding="utf-8")
     response = folder / f"{stage}.json"
@@ -157,7 +163,9 @@ def run(source, target, mode, questions, status=print, ask=codex):
     if mode in MODES[:2] and target is None:
         raise ValueError("Choose a target for supervised learning.")
     root = ROOT / "outputs"
-    root.mkdir(exist_ok=True)
+    if (ROOT / "python" / "pythonw.exe").is_file():
+        root = Path.home() / "DataNotebook" / "outputs"
+    root.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix=datetime.now().strftime("%Y%m%d-%H%M%S-"), dir=root))
     data = folder / ("dataset" + source.suffix.lower())
     shutil.copyfile(source, data)

@@ -4,7 +4,11 @@ DataNotebook builds and executes a Jupyter notebook from a CSV or Excel workbook
 
 ## Install
 
-Download [DataNotebook for Windows](https://github.com/Pratik167/AutoDataEvaluation/releases/latest/download/DataNotebook-Windows.zip). Extract the ZIP to a permanent writable folder, install the prerequisites below and double-click `Install.cmd`. The desktop shortcut points to that folder.
+Download [DataNotebook-Setup.exe](https://github.com/Pratik167/AutoDataEvaluation/releases/latest/download/DataNotebook-Setup.exe) for Windows x64. Run it and open DataNotebook from the desktop or Start menu. The installer includes Python, the notebook libraries and Codex CLI. Use **Sign in to Codex** if you haven't already signed in. Generation requires an internet connection and a Codex account.
+
+The installed app stores runs under `%USERPROFILE%\DataNotebook\outputs`. It opens the notebook in VS Code when its CLI is available. Otherwise it opens an HTML preview in your default browser alongside the saved notebook. Uninstalling leaves the runs in your profile.
+
+## Run from source
 
 Install Python 3.11–3.13 with Tkinter, Codex CLI and VS Code with the Python and Jupyter extensions. Verify that `python`, `codex` and `code` work in PowerShell. Sign in with `codex login` if needed.
 
@@ -15,6 +19,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
 The script installs dependencies in `.venv` and creates a DataNotebook desktop shortcut using `pythonw.exe`. Keep the project in a writable location. For a console launch use `.\.venv\Scripts\python.exe app.py`.
+
+To build the installer on Windows x64, install uv and Inno Setup 7, then run `./build-installer.ps1 -Compiler "C:\path\to\ISCC.exe"`. The executable appears in `dist`.
 
 ## Use
 

@@ -6,7 +6,21 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from pipeline import HIDDEN, MODES, detect, load_data, run
+from pipeline import HIDDEN, MODES, codex_cli, detect, load_data, run
+
+
+def open_notebook(path):
+    code = shutil.which("code.cmd") or shutil.which("code")
+    if code:
+        subprocess.Popen([code, "--reuse-window", str(path)], creationflags=HIDDEN)
+        return
+    import webbrowser
+    from nbconvert import HTMLExporter
+
+    html, _ = HTMLExporter(sanitize_html=True).from_filename(str(path))
+    preview = path.with_suffix(".html")
+    preview.write_text(html, encoding="utf-8")
+    webbrowser.open(preview.as_uri())
 
 
 class Window(tk.Tk):
@@ -24,6 +38,8 @@ class Window(tk.Tk):
         panel.rowconfigure(5, weight=1)
         ttk.Label(panel, text="DataNotebook", font=("Segoe UI", 19, "bold")).grid(
             row=0, columnspan=2, sticky="w", pady=(0, 16))
+        self.login = ttk.Button(panel, text="Sign in to Codex", command=self.sign_in)
+        self.login.grid(row=0, column=1, sticky="e", pady=(0, 16))
         self.browse = ttk.Button(panel, text="Choose file…", command=self.choose)
         self.browse.grid(row=1, sticky="w")
         self.filename = ttk.Label(panel, anchor="w", width=1)
@@ -43,6 +59,24 @@ class Window(tk.Tk):
         ttk.Label(panel, textvariable=self.status, wraplength=500).grid(
             row=7, columnspan=2, sticky="w")
         self.after(100, self.poll)
+
+    def sign_in(self):
+        self.login.config(state="disabled")
+        self.status.set("Complete Codex sign-in in your browser…")
+
+        def worker():
+            try:
+                result = subprocess.run([codex_cli(), "login"], creationflags=HIDDEN,
+                                        capture_output=True, timeout=300)
+                if result.returncode:
+                    raise RuntimeError(result.stderr.decode(errors="replace"))
+                self.events.put("Signed in to Codex.")
+            except Exception as error:
+                self.events.put(error)
+            finally:
+                self.events.put(None)
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def choose(self):
         name = filedialog.askopenfilename(filetypes=[("Data files", "*.csv *.xlsx *.xls *.xlsm")])
@@ -82,10 +116,7 @@ class Window(tk.Tk):
         def worker():
             try:
                 path = run(*args, status=self.events.put)
-                code = shutil.which("code.cmd") or shutil.which("code")
-                if not code:
-                    raise RuntimeError(f"Saved {path}\nVS Code CLI is missing from PATH.")
-                subprocess.Popen([code, "--reuse-window", str(path)], creationflags=HIDDEN)
+                open_notebook(path)
                 self.events.put(path)
             except Exception as error:
                 self.events.put(error)
@@ -95,11 +126,16 @@ class Window(tk.Tk):
     def poll(self):
         while not self.events.empty():
             event = self.events.get_nowait()
+            if event is None:
+                self.login.config(state="normal")
+                continue
             if isinstance(event, str):
                 self.status.set(event)
                 continue
             for widget in (self.start, self.browse, self.questions):
                 widget.config(state="normal")
+            if self.source is None:
+                self.start.config(state="disabled")
             for widget in (self.mode, self.target):
                 widget.config(state="readonly")
             if isinstance(event, Exception):

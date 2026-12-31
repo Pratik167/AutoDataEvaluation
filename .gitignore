@@ -12,3 +12,5 @@ outputs/
 *.zip
 *.log
 *.lnk
+build/
+dist/
