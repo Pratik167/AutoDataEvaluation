@@ -7,7 +7,6 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
-from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
 REPO = "Pratik167/AutoDataEvaluation"
@@ -63,13 +62,18 @@ def latest_asset(release, current):
     return asset
 
 
-def fetch(url):
-    request = Request(url, headers={"User-Agent": "DataNotebook-Updater"})
-    response = urlopen(request, timeout=30)
-    if not response.geturl().startswith("https://"):
-        response.close()
-        raise ValueError("Insecure download redirect")
-    return response
+def fetch(url, limit, output=subprocess.PIPE):
+    # Use Windows' TLS stack and ignore per-user curl configuration.
+    curl = Path(os.environ["SystemRoot"]) / "System32" / "curl.exe"
+    result = subprocess.run(
+        [str(curl), "--disable", "--fail", "--silent", "--show-error",
+         "--location", "--proto", "=https", "--proto-redir", "=https",
+         "--connect-timeout", "15", "--max-time", "900", "--max-filesize",
+         str(limit), "--user-agent", "DataNotebook-Updater", url],
+        stdout=output, stderr=subprocess.PIPE, check=True,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    return result.stdout
 
 
 def verified(path, asset):
@@ -87,11 +91,7 @@ def download(asset, directory):
     with tempfile.NamedTemporaryFile(dir=directory, suffix=".part", delete=False) as output:
         partial = Path(output.name)
         try:
-            with fetch(asset["browser_download_url"]) as source:
-                while chunk := source.read(1024 * 1024):
-                    if output.tell() + len(chunk) > asset["size"]:
-                        raise ValueError("Installer exceeds expected size")
-                    output.write(chunk)
+            fetch(asset["browser_download_url"], asset["size"], output)
             output.close()
             if not verified(partial, asset):
                 raise ValueError("Installer verification failed")
@@ -103,8 +103,7 @@ def download(asset, directory):
 
 
 def check():
-    with fetch(API) as response:
-        release = json.load(response)
+    release = json.loads(fetch(API, 1024 * 1024))
     asset = latest_asset(release, current_version())
     if asset is None:
         return None

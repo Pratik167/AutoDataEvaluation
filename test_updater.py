@@ -1,5 +1,4 @@
 import hashlib
-from io import BytesIO
 from pathlib import Path
 import tempfile
 import unittest
@@ -36,10 +35,10 @@ class UpdateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             for data in (self.data[:-1], self.data + b"x", b"x" * len(self.data)):
-                with patch("updater.fetch", return_value=BytesIO(data)), self.assertRaises(ValueError):
+                with patch("updater.fetch", side_effect=lambda url, limit, file: file.write(data)), self.assertRaises(ValueError):
                     updater.download(self.asset, root)
                 self.assertEqual(list(root.iterdir()), [])
-            with patch("updater.fetch", return_value=BytesIO(self.data)):
+            with patch("updater.fetch", side_effect=lambda url, limit, file: file.write(self.data)):
                 path = updater.download(self.asset, root)
             with patch("updater.fetch") as fetch:
                 self.assertEqual(updater.download(self.asset, root), path)
