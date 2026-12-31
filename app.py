@@ -5,9 +5,9 @@ import subprocess
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from pipeline import HIDDEN, MODES, codex_cli, detect, load_data, run
+from pipeline import HIDDEN, MODES, codex_cli, detect, follow_up, load_data, run
 import updater
 
 
@@ -40,6 +40,7 @@ class Window(tk.Tk):
             self.title(f"DataNotebook {updater.current_version()}")
             self.after(100, self.check_updates)
         self.source = None
+        self.notebook = None
         self.status = tk.StringVar(value="Choose a CSV or Excel workbook to begin.")
         panel = ttk.Frame(self, padding=22)
         panel.pack(fill="both", expand=True)
@@ -59,12 +60,20 @@ class Window(tk.Tk):
             ttk.Label(panel, text=label).grid(row=row, sticky="w")
             field.grid(row=row, column=1, sticky="ew", padx=12, pady=6)
         self.target.bind("<<ComboboxSelected>>", self.autodetect)
-        ttk.Label(panel, text="Questions (optional)").grid(row=4, sticky="w", pady=(14, 6))
+        ttk.Label(panel, text="Questions (optional, one per line)").grid(
+            row=4, columnspan=2, sticky="w", pady=(14, 6))
         self.questions = tk.Text(panel, height=4, wrap="word", font=("Segoe UI", 11),
                                  padx=8, pady=6, undo=True)
         self.questions.grid(row=5, columnspan=2, sticky="nsew")
-        self.start = ttk.Button(panel, text="Create notebook", command=self.generate, state="disabled")
-        self.start.grid(row=6, column=1, sticky="e", pady=14)
+        controls = ttk.Frame(panel)
+        controls.grid(row=6, columnspan=2, sticky="ew", pady=14)
+        self.resume = ttk.Button(controls, text="Open saved run…", command=self.open_run)
+        self.resume.pack(side="left")
+        self.start = ttk.Button(controls, text="Create notebook", command=self.generate, state="disabled")
+        self.start.pack(side="right")
+        self.question = ttk.Button(controls, text="Ask a new question", command=self.ask_question,
+                                   state="disabled")
+        self.question.pack(side="right", padx=8)
         ttk.Label(panel, textvariable=self.status, wraplength=500).grid(
             row=7, columnspan=2, sticky="w")
         self.after(100, self.poll)
@@ -129,6 +138,8 @@ class Window(tk.Tk):
             messagebox.showerror("Unable to load file", str(error))
             return
         self.source = Path(name)
+        self.notebook = None
+        self.question.config(state="disabled")
         self.frame = frame
         self.filename.config(text=self.source.name)
         self.target.config(values=["(No target)", *map(str, frame.columns)])
@@ -146,16 +157,43 @@ class Window(tk.Tk):
                         f"{self.frame.isna().sum().sum():,} missing values")
 
     def generate(self):
-        self.busy = True
         args = (self.source, self.selected(), self.mode.get(),
                 self.questions.get("1.0", "end-1c").strip())
-        for widget in (self.start, self.browse, self.target, self.mode, self.questions):
+        self.submit(run, args)
+
+    def open_run(self):
+        name = filedialog.askopenfilename(filetypes=[("DataNotebook", "DataNotebook.ipynb")])
+        if not name:
+            return
+        path = Path(name)
+        if path.name != "DataNotebook.ipynb" or not (path.parent / "profile.json").is_file():
+            messagebox.showerror("DataNotebook", "Select DataNotebook.ipynb from a saved run.")
+            return
+        self.notebook = path
+        self.question.config(state="normal")
+        self.status.set(f"Follow-up questions will use {path.parent.name}.")
+        try:
+            open_notebook(path)
+        except Exception as error:
+            messagebox.showerror("DataNotebook", str(error))
+
+    def ask_question(self):
+        question = simpledialog.askstring(
+            "Ask a new question", "Ask about the dataset, results, theory or another topic.",
+            parent=self)
+        if question and question.strip():
+            self.submit(follow_up, (self.notebook, question))
+
+    def submit(self, task, args):
+        self.busy = True
+        for widget in (self.start, self.browse, self.target, self.mode, self.questions,
+                       self.question, self.resume):
             widget.config(state="disabled")
         self.status.set("Preparing data…")
 
         def worker():
             try:
-                path = run(*args, status=self.events.put)
+                path = task(*args, status=self.events.put)
                 open_notebook(path)
                 self.events.put(path)
             except Exception as error:
@@ -177,7 +215,7 @@ class Window(tk.Tk):
                 self.status.set(event)
                 continue
             self.busy = False
-            for widget in (self.start, self.browse, self.questions):
+            for widget in (self.start, self.browse, self.questions, self.resume):
                 widget.config(state="normal")
             if self.source is None:
                 self.start.config(state="disabled")
@@ -187,7 +225,11 @@ class Window(tk.Tk):
                 self.status.set("Run failed. See outputs for details.")
                 messagebox.showerror("DataNotebook", str(event)[-4000:])
             else:
+                if event.name == "DataNotebook.ipynb":
+                    self.notebook = event
                 self.status.set(f"Saved {event}")
+            if self.notebook:
+                self.question.config(state="normal")
         self.after(100, self.poll)
 
 

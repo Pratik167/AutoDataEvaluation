@@ -36,6 +36,14 @@ To build the installer on Windows x64, install uv and Inno Setup 7, then run `./
 
 Each run gets a timestamped folder under `outputs` with a dataset copy, profile, CLI logs, responses and `DataNotebook.ipynb`. Keep the copy next to the notebook for reruns. A failed cell triggers up to three Codex repairs, each followed by a fresh kernel run. The last failed notebook retains its traceback.
 
+## Questions and follow-ups
+
+Enter one question per line before creating a notebook. Ask for a statistic, a comparison, an explanation of a method or a mix of these. The findings cite printed output for measured results and explain concepts in plain language. If the data is missing information needed for a conclusion, the answer should explain the gap.
+
+After a run, select **Ask a new question**. To return to an earlier conversation, choose **Open saved run…** and select the original `DataNotebook.ipynb` in its run folder. Keep the dataset copy and `profile.json` alongside it. Each reply opens as a separate `Question-*.ipynb` in VS Code or as a browser preview. The original stays available for editing.
+
+Follow-ups use the original profile, printed outputs and recent questions and answers. They can explain theory, answer general questions or run new Python calculations on the saved dataset. These requests use Codex online, even for general questions. Use trusted notebooks and datasets.
+
 ## Data and execution
 
 Use trusted files. Codex receives column metadata, five sample rows, questions, relevant errors and textual notebook outputs. These may include sensitive values. The CLI uses the signed-in account, default model, ephemeral sessions and read-only mode with user configuration ignored. Generated Python runs locally with your account permissions. The CLI sandbox applies only to Codex itself.
